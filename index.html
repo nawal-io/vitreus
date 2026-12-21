@@ -1,0 +1,1070 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vitreus — 3D Glass Fracture & Refraction Studio</title>
+  <meta name="description" content="Real-time 3D shattered glass generator with refraction, beveled edges, studio lighting, and instant PNG export.">
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230c0d10'/%3E%3Cpolygon points='32,8 54,22 45,55 17,50 11,21' fill='%23181b22' stroke='%23e2e8f0' stroke-width='2.2'/%3E%3Cpolygon points='32,8 30,32 54,22' fill='%23ffffff' fill-opacity='0.34'/%3E%3Cpolygon points='30,32 45,55 17,50' fill='%2338bdf8' fill-opacity='0.28'/%3E%3Cpolygon points='32,8 30,32 11,21' fill='%23ffffff' fill-opacity='0.52'/%3E%3C/svg%3E">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-app: #0a0b0e;
+      --bg-sidebar: #111318;
+      --bg-card: #171a21;
+      --bg-input: #1d212a;
+      --bg-hover: #242934;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-main: #f4f5f7;
+      --text-muted: #8b93a6;
+      --accent: #ffffff;
+      --accent-fg: #0a0b0e;
+      --canvas-bg: #07080a;
+      --shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    [data-theme="light"] {
+      --bg-app: #f3f4f6;
+      --bg-sidebar: #ffffff;
+      --bg-card: #f8f9fb;
+      --bg-input: #eef0f4;
+      --bg-hover: #e5e8ef;
+      --border: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(15, 23, 42, 0.18);
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --accent: #0f172a;
+      --accent-fg: #ffffff;
+      --canvas-bg: #e7eaf0;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg-app); color: var(--text-main);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .layout { display: grid; grid-template-columns: 300px 1fr; width: 100vw; height: 100vh; }
+
+    .sidebar {
+      display: flex; flex-direction: column; background: var(--bg-sidebar);
+      border-right: 1px solid var(--border); height: 100vh; z-index: 20; user-select: none;
+    }
+    .sidebar-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 15px 16px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 30px; height: 30px; border-radius: 8px; background: var(--bg-card);
+      border: 1px solid var(--border-strong); display: grid; place-items: center;
+    }
+    .brand-icon svg { width: 18px; height: 18px; }
+    .brand-name { font-size: 14.5px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+    .brand-tag { font-size: 10.5px; color: var(--text-muted); font-weight: 500; }
+
+    .icon-btn {
+      width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg-card); color: var(--text-main); display: grid; place-items: center; cursor: pointer;
+    }
+    .icon-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+
+    .sidebar-scroll {
+      flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 16px;
+    }
+    .sidebar-scroll::-webkit-scrollbar { width: 4px; }
+    .sidebar-scroll::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+
+    .section { display: flex; flex-direction: column; gap: 11px; }
+    .section-header {
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted);
+    }
+    .divider { height: 1px; background: var(--border); }
+
+    .dropzone {
+      border: 1px dashed var(--border-strong); background: var(--bg-card); border-radius: 10px;
+      padding: 12px; text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: var(--bg-hover); }
+    .dropzone-title { font-size: 12px; font-weight: 600; }
+    .dropzone-sub { font-size: 10.5px; color: var(--text-muted); }
+
+    .segmented {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+      background: var(--bg-input); padding: 3px; border-radius: 9px; border: 1px solid var(--border);
+    }
+    .segmented.cols-4 { grid-template-columns: repeat(4, 1fr); }
+    .seg-btn {
+      border: none; background: transparent; color: var(--text-muted); font-family: inherit;
+      font-size: 11px; font-weight: 600; padding: 6px 4px; border-radius: 6px; cursor: pointer;
+    }
+    .seg-btn:hover { color: var(--text-main); }
+    .seg-btn.active { background: var(--accent); color: var(--accent-fg); }
+
+    .control { display: flex; flex-direction: column; gap: 6px; }
+    .control-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 500; }
+    .control-val { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--text-muted); }
+
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+      background: var(--bg-hover); border-radius: 99px; outline: none; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 13px; height: 13px; border-radius: 50%;
+      background: var(--accent); border: 2px solid var(--bg-sidebar); cursor: pointer;
+    }
+
+    .swatches { display: flex; align-items: center; gap: 8px; }
+    .swatch {
+      width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25);
+    }
+    .swatch.active { border-color: var(--accent); transform: scale(1.12); }
+
+    .sidebar-footer {
+      padding: 12px 16px 14px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 8px; background: var(--bg-sidebar);
+    }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8.5px 12px;
+      border-radius: 9px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);
+      font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+    .btn-primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+
+    .viewport { position: relative; width: 100%; height: 100%; background: var(--canvas-bg); overflow: hidden; }
+    #canvas-container { width: 100%; height: 100%; cursor: crosshair; }
+
+    .floating-bar {
+      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 99px;
+      background: var(--bg-sidebar); border: 1px solid var(--border); box-shadow: var(--shadow); z-index: 15;
+    }
+    .bar-hint { font-size: 11px; color: var(--text-muted); padding: 0 6px; white-space: nowrap; }
+    .bar-pill {
+      border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);
+      font-family: inherit; font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: 99px; cursor: pointer;
+    }
+    .bar-pill.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+
+    .toast {
+      position: absolute; top: 18px; right: 18px; background: var(--bg-sidebar); color: var(--text-main);
+      border: 1px solid var(--border-strong); padding: 8px 14px; border-radius: 10px; font-size: 12px;
+      opacity: 0; transform: translateY(-6px); pointer-events: none; transition: all 0.2s ease; z-index: 30;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    input[type="file"] { display: none; }
+
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; grid-template-rows: 52vh 48vh; }
+      .viewport { order: 1; }
+      .sidebar { order: 2; height: 100%; border-right: none; border-top: 1px solid var(--border); }
+      .bar-hint { display: none; }
+    }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon">
+            <svg viewBox="0 0 64 64" fill="none">
+              <polygon points="32,7 54,22 45,56 17,50 11,21" stroke="currentColor" stroke-width="3" fill="currentColor" fill-opacity="0.08"/>
+              <polygon points="32,7 30,32 54,22" fill="currentColor" fill-opacity="0.35"/>
+              <polygon points="32,7 30,32 11,21" fill="currentColor" fill-opacity="0.6"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-name">Vitreus</div>
+            <div class="brand-tag">3D Glass Fracture Studio</div>
+          </div>
+        </div>
+        <button class="icon-btn" id="themeToggle" title="Toggle Light/Dark Theme">
+          <svg id="iconSun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg id="iconMoon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <div class="section">
+          <div class="section-header">Source Image</div>
+          <label class="dropzone" id="dropzone" for="fileInput">
+            <span class="dropzone-title">Upload or Drop Image</span>
+            <span class="dropzone-sub">PNG, JPG, WebP</span>
+          </label>
+          <input type="file" id="fileInput" accept="image/*">
+
+          <div class="segmented cols-4" id="bgPresets">
+            <button class="seg-btn active" data-preset="sunset">Sunset</button>
+            <button class="seg-btn" data-preset="aurora">Aurora</button>
+            <button class="seg-btn" data-preset="editorial">Mono</button>
+            <button class="seg-btn" data-preset="prism">Prism</button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="section">
+          <div class="section-header">Fracture Pattern</div>
+          <div class="segmented" id="patternTabs">
+            <button class="seg-btn active" data-pattern="radial">Radial</button>
+            <button class="seg-btn" data-pattern="voronoi">Voronoi</button>
+            <button class="seg-btn" data-pattern="crystal">Crystal</button>
+          </div>
+
+          <div class="control">
+            <div class="control-top"><span>Shards / Rays</span><span class="control-val" id="vShards">22</span></div>
+            <input type="range" id="rShards" min="8" max="54" value="22">
+          </div>
+
+          <div class="control" id="ringsWrap">
+            <div class="control-top"><span>Crack Rings</span><span class="control-val" id="vRings">4</span></div>
+            <input type="range" id="rRings" min="2" max="7" value="4">
+          </div>
+
+          <div class="control">
+            <div class="control-top"><span>Chaos</span><span class="control-val" id="vChaos">0.45</span></div>
+            <input type="range" id="rChaos" min="0" max="1" step="0.02" value="0.45">
+          </div>
+
+          <div class="control">
+            <div class="control-top"><span>Explode / Spread</span><span class="control-val" id="vSpread">0.18</span></div>
+            <input type="range" id="rSpread" min="0" max="1.2" step="0.01" value="0.18">
+          </div>
+
+          <div class="control">
+            <div class="control-top"><span>3D Shard Tilt</span><span class="control-val" id="vTilt">0.24</span></div>
+            <input type="range" id="rTilt" min="0" max="1.2" step="0.01" value="0.24">
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="section">
+          <div class="section-header">Glass Optics & Lighting</div>
+
+          <div class="control">
+            <div class="control-top"><span>Refraction (IOR)</span><span class="control-val" id="vIor">1.58</span></div>
+            <input type="range" id="rIor" min="1.05" max="2.33" step="0.01" value="1.58">
+          </div>
+
+          <div class="control">
+            <div class="control-top"><span>Glass Thickness</span><span class="control-val" id="vThick">0.16</span></div>
+            <input type="range" id="rThick" min="0.04" max="0.45" step="0.01" value="0.16">
+          </div>
+
+          <div class="control">
+            <div class="control-top"><span>Bevel Edge</span><span class="control-val" id="vBevel">0.032</span></div>
+            <input type="range" id="rBevel" min="0.006" max="0.075" step="0.002" value="0.032">
+          </div>
+
+          <div class="control">
+            <div class="control-top"><span>Frost / Blur</span><span class="control-val" id="vFrost">0.04</span></div>
+            <input type="range" id="rFrost" min="0" max="0.55" step="0.01" value="0.04">
+          </div>
+
+          <div class="control">
+            <div class="control-top"><span>Reflection Gloss</span><span class="control-val" id="vGloss">2.1</span></div>
+            <input type="range" id="rGloss" min="0.3" max="4.0" step="0.1" value="2.1">
+          </div>
+
+          <div class="control">
+            <div class="control-top"><span>Crack Edge Glint</span><span class="control-val" id="vGlint">0.55</span></div>
+            <input type="range" id="rGlint" min="0" max="1" step="0.02" value="0.55">
+          </div>
+
+          <div class="control">
+            <div class="control-top"><span>Light Angle</span><span class="control-val" id="vLight">42°</span></div>
+            <input type="range" id="rLight" min="0" max="360" value="42">
+          </div>
+
+          <div class="control">
+            <div class="control-top"><span>Drop Shadow</span><span class="control-val" id="vShadow">0.45</span></div>
+            <input type="range" id="rShadow" min="0" max="0.85" step="0.02" value="0.45">
+          </div>
+
+          <div class="control">
+            <div class="control-top"><span>Glass Tint</span></div>
+            <div class="swatches" id="tintSwatches">
+              <button class="swatch active" data-tint="#ffffff" data-edge="#dcf4ff" style="background:#f8fafc" title="Clear Tempered"></button>
+              <button class="swatch" data-tint="#e0f2fe" data-edge="#7dd3fc" style="background:#7dd3fc" title="Ice Blue"></button>
+              <button class="swatch" data-tint="#d1fae5" data-edge="#6ee7b7" style="background:#6ee7b7" title="Emerald Glass"></button>
+              <button class="swatch" data-tint="#fce7f3" data-edge="#f9a8d4" style="background:#f9a8d4" title="Rose Quartz"></button>
+              <button class="swatch" data-tint="#cbd5e1" data-edge="#475569" style="background:#64748b" title="Smoked Glass"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="btn-row">
+          <button class="btn" id="btnRandom">Randomize</button>
+          <button class="btn" id="btnReset">Reset</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btnExport">Export PNG</button>
+          <button class="btn" id="btnCopy">Copy PNG</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="viewport">
+      <div id="canvas-container"></div>
+      <div class="toast" id="toast">Copied to clipboard</div>
+
+      <div class="floating-bar">
+        <span class="bar-hint">Click to move impact · Drag to tilt 3D · Scroll to zoom</span>
+        <button class="bar-pill" id="btnResetCam">Reset View</button>
+        <button class="bar-pill" id="btnOverlayOnly">Glass Only</button>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const container = document.getElementById('canvas-container');
+    const toast = document.getElementById('toast');
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    const state = {
+      pattern: 'radial',
+      preset: 'sunset',
+      shards: 22,
+      rings: 4,
+      chaos: 0.45,
+      spread: 0.18,
+      tilt: 0.24,
+      ior: 1.58,
+      thickness: 0.16,
+      bevel: 0.032,
+      frost: 0.04,
+      gloss: 2.1,
+      glint: 0.55,
+      lightAngle: 42,
+      shadow: 0.45,
+      tint: '#ffffff',
+      edgeTint: '#dcf4ff',
+      glassOnly: false,
+      seed: 1337,
+      impact: { x: 0.05, y: 0.04 },
+      planeW: 4.8,
+      planeH: 3.4
+    };
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(0, 0, 6.4);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true
+    });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    // Cahaya arah (dipakai untuk kilau specular + bayangan pecahan)
+    const lightDirVec = new THREE.Vector3(0.6, 0.6, 0.9).normalize();
+
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    // Gambar latar (tidak terbalik: flipY default Three.js = true)
+    const bgPlaneMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const bgPlane = new THREE.Mesh(new THREE.PlaneGeometry(state.planeW, state.planeH), bgPlaneMat);
+    bgPlane.position.z = -0.35;
+    rootGroup.add(bgPlane);
+
+    const shardsGroup = new THREE.Group();
+    rootGroup.add(shardsGroup);
+
+    const shadowGroup = new THREE.Group();
+    shadowGroup.position.z = -0.33;
+    rootGroup.add(shadowGroup);
+
+    // Material kaca custom: bias UV refraksi per pecahan + kilau specular + chromatic edge tipis
+    const glassUniforms = {
+      uMap: { value: null },
+      uTint: { value: new THREE.Color(state.tint) },
+      uEdgeTint: { value: new THREE.Color(state.edgeTint) },
+      uIor: { value: state.ior },
+      uFrost: { value: state.frost },
+      uGloss: { value: state.gloss },
+      uGlassOnly: { value: 0.0 },
+      uLightDir: { value: lightDirVec }
+    };
+
+    const glassMat = new THREE.ShaderMaterial({
+      uniforms: glassUniforms,
+      transparent: true,
+      depthWrite: true,
+      vertexShader: /* glsl */`
+        attribute vec2 aShardOffset;
+        attribute float aShardSeed;
+        varying vec2 vBaseUv;
+        varying vec3 vNormalView;
+        varying vec3 vViewDir;
+        varying float vSeed;
+
+        void main() {
+          vec4 worldPos = modelMatrix * vec4(position, 1.0);
+          // UV layar/bidang berdasarkan posisi dunia agar gambar tidak terbalik/mirror
+          vBaseUv = vec2(worldPos.x, worldPos.y);
+          vNormalView = normalize(normalMatrix * normal);
+          vec4 mvPos = viewMatrix * worldPos;
+          vViewDir = normalize(-mvPos.xyz);
+          vSeed = aShardSeed;
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: /* glsl */`
+        uniform sampler2D uMap;
+        uniform vec3 uTint;
+        uniform vec3 uEdgeTint;
+        uniform float uIor;
+        uniform float uFrost;
+        uniform float uGloss;
+        uniform float uGlassOnly;
+        uniform vec3 uLightDir;
+        uniform vec2 uPlaneSize;
+
+        varying vec2 vBaseUv;
+        varying vec3 vNormalView;
+        varying vec3 vViewDir;
+        varying float vSeed;
+
+        void main() {
+          vec3 N = normalize(vNormalView);
+          vec3 V = normalize(vViewDir);
+          vec3 L = normalize(uLightDir);
+
+          // Konversi posisi lokal ke UV [0..1] (y naik = v naik)
+          vec2 uv = (vBaseUv / uPlaneSize) + 0.5;
+
+          // Pembiasan (refraction) berdasarkan normal bevel & IOR
+          float iorScale = (uIor - 1.0) * 0.055;
+          vec2 refractShift = N.xy * iorScale;
+          vec2 uvR = clamp(uv + refractShift * 1.08, 0.002, 0.998);
+          vec2 uvG = clamp(uv + refractShift, 0.002, 0.998);
+          vec2 uvB = clamp(uv + refractShift * 0.92, 0.002, 0.998);
+
+          vec3 refracted;
+          if (uFrost > 0.01) {
+            float r = uFrost * 0.018;
+            vec3 c0 = vec3(texture2D(uMap, uvR).r, texture2D(uMap, uvG).g, texture2D(uMap, uvB).b);
+            vec3 c1 = texture2D(uMap, clamp(uvG + vec2(r, r), 0.002, 0.998)).rgb;
+            vec3 c2 = texture2D(uMap, clamp(uvG + vec2(-r, r), 0.002, 0.998)).rgb;
+            vec3 c3 = texture2D(uMap, clamp(uvG + vec2(r, -r), 0.002, 0.998)).rgb;
+            vec3 c4 = texture2D(uMap, clamp(uvG + vec2(-r, -r), 0.002, 0.998)).rgb;
+            refracted = (c0 * 2.0 + c1 + c2 + c3 + c4) / 6.0;
+          } else {
+            refracted = vec3(
+              texture2D(uMap, uvR).r,
+              texture2D(uMap, uvG).g,
+              texture2D(uMap, uvB).b
+            );
+          }
+
+          // Fresnel & specular studio softbox
+          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+          vec3 H = normalize(L + V);
+          float specPower = mix(260.0, 24.0, clamp(uFrost * 1.8, 0.0, 1.0));
+          float spec = pow(max(dot(N, H), 0.0), specPower) * uGloss;
+
+          // Kilau tepi bevel (sisi miring dari extrude)
+          float isSide = 1.0 - smoothstep(0.55, 0.92, abs(N.z));
+          vec3 edgeGlow = uEdgeTint * (isSide * 0.55 + fresnel * 0.45) * (0.5 + uGloss * 0.35);
+
+          vec3 glassCol = refracted * uTint * mix(1.0, 0.72, uFrost * 0.65) + edgeGlow + vec3(spec);
+
+          if (uGlassOnly > 0.5) {
+            float alpha = clamp(0.14 + fresnel * 0.55 + isSide * 0.45 + spec * 0.7, 0.0, 0.95);
+            gl_FragColor = vec4(glassCol, alpha);
+          } else {
+            gl_FragColor = vec4(glassCol, 0.985);
+          }
+        }
+      `
+    });
+    glassUniforms.uPlaneSize = { value: new THREE.Vector2(state.planeW, state.planeH) };
+
+    const shadowMat = new THREE.MeshBasicMaterial({
+      color: 0x000000,
+      transparent: true,
+      opacity: state.shadow * 0.55,
+      depthWrite: false
+    });
+
+    const glintMat = new THREE.LineBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: state.glint
+    });
+
+    function generatePresetTexture(name) {
+      const c = document.createElement('canvas');
+      c.width = 1440;
+      c.height = 1020;
+      const ctx = c.getContext('2d');
+      const W = c.width, H = c.height;
+
+      if (name === 'sunset') {
+        const g = ctx.createLinearGradient(0, 0, W, H);
+        g.addColorStop(0, '#1e1033');
+        g.addColorStop(0.42, '#9a244f');
+        g.addColorStop(0.75, '#ea580c');
+        g.addColorStop(1, '#fbbf24');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        const sun = ctx.createRadialGradient(W * 0.56, H * 0.44, 20, W * 0.56, H * 0.44, 420);
+        sun.addColorStop(0, 'rgba(255, 247, 220, 0.95)');
+        sun.addColorStop(0.35, 'rgba(251, 146, 60, 0.65)');
+        sun.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = sun;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.fillStyle = 'rgba(15, 8, 28, 0.78)';
+        ctx.beginPath();
+        ctx.arc(W * 0.48, H * 0.68, 310, Math.PI, 0);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(70, 70, W - 140, H - 140);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.font = '700 112px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('VITREUS', W / 2, H * 0.5);
+        ctx.font = '500 26px "JetBrains Mono", monospace';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.fillText('OPTICAL REFRACTION · 3D BEVEL', W / 2, H * 0.57);
+      } else if (name === 'aurora') {
+        const g = ctx.createLinearGradient(0, 0, W, H);
+        g.addColorStop(0, '#040914'); g.addColorStop(0.5, '#0b2545'); g.addColorStop(1, '#061a23');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+        const o1 = ctx.createRadialGradient(W * 0.3, H * 0.35, 20, W * 0.3, H * 0.35, 520);
+        o1.addColorStop(0, 'rgba(45, 212, 191, 0.85)'); o1.addColorStop(1, 'rgba(45, 212, 191, 0)');
+        ctx.fillStyle = o1; ctx.fillRect(0, 0, W, H);
+
+        const o2 = ctx.createRadialGradient(W * 0.72, H * 0.65, 20, W * 0.72, H * 0.65, 500);
+        o2.addColorStop(0, 'rgba(139, 92, 246, 0.85)'); o2.addColorStop(1, 'rgba(139, 92, 246, 0)');
+        ctx.fillStyle = o2; ctx.fillRect(0, 0, W, H);
+      } else if (name === 'editorial') {
+        ctx.fillStyle = '#111114'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#ffffff'; ctx.font = '700 180px Inter, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('GLASS', W / 2, H * 0.45);
+      } else {
+        const colors = ['#0f172a', '#e11d48', '#f59e0b', '#10b981', '#0ea5e9', '#6366f1', '#f8fafc'];
+        const stripeW = W / colors.length;
+        colors.forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(i * stripeW, 0, stripeW + 2, H); });
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return tex;
+    }
+
+    function setBgTexture(tex, aspect) {
+      if (bgPlaneMat.map) bgPlaneMat.map.dispose();
+      bgPlaneMat.map = tex;
+      bgPlaneMat.needsUpdate = true;
+      glassUniforms.uMap.value = tex;
+
+      const maxH = 3.5, maxW = 5.4;
+      let w = maxH * aspect, h = maxH;
+      if (w > maxW) { w = maxW; h = maxW / aspect; }
+
+      state.planeW = w;
+      state.planeH = h;
+      glassUniforms.uPlaneSize.value.set(w, h);
+
+      bgPlane.geometry.dispose();
+      bgPlane.geometry = new THREE.PlaneGeometry(w, h);
+      buildFracture();
+    }
+
+    function mulberry32(a) {
+      return function () {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    function clipHalfPlane(poly, mx, my, nx, ny) {
+      const out = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length];
+        const da = (a.x - mx) * nx + (a.y - my) * ny;
+        const db = (b.x - mx) * nx + (b.y - my) * ny;
+        if (da >= 0) out.push(a);
+        if ((da >= 0 && db < 0) || (da < 0 && db >= 0)) {
+          const t = da / (da - db);
+          out.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
+        }
+      }
+      return out;
+    }
+
+    function clipToRect(poly, hw, hh) {
+      let p = clipHalfPlane(poly, -hw, 0, 1, 0);
+      if (p.length < 3) return [];
+      p = clipHalfPlane(p, hw, 0, -1, 0);
+      if (p.length < 3) return [];
+      p = clipHalfPlane(p, 0, -hh, 0, 1);
+      if (p.length < 3) return [];
+      p = clipHalfPlane(p, 0, hh, 0, -1);
+      return p;
+    }
+
+    function ensureCCW(poly) {
+      let area = 0;
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length];
+        area += (a.x * b.y - b.x * a.y);
+      }
+      return area < 0 ? poly.slice().reverse() : poly;
+    }
+
+    function generatePolygons() {
+      const hw = state.planeW / 2, hh = state.planeH / 2;
+      const rand = mulberry32(state.seed);
+      const ix = THREE.MathUtils.clamp(state.impact.x * hw, -hw * 0.9, hw * 0.9);
+      const iy = THREE.MathUtils.clamp(state.impact.y * hh, -hh * 0.9, hh * 0.9);
+      const maxR = Math.hypot(state.planeW, state.planeH) * 1.15;
+      const polys = [];
+
+      if (state.pattern === 'radial') {
+        const rays = state.shards, rings = state.rings;
+        const angles = [];
+        for (let i = 0; i < rays; i++) {
+          angles.push((i / rays) * Math.PI * 2 + (rand() - 0.5) * (Math.PI * 2 / rays) * state.chaos * 0.82);
+        }
+        angles.sort((a, b) => a - b);
+
+        const grid = [];
+        for (let r = 0; r <= rings; r++) {
+          const ringPts = [];
+          const frac = Math.pow(r / rings, 1.45);
+          for (let i = 0; i < rays; i++) {
+            if (r === 0) ringPts.push({ x: ix, y: iy });
+            else {
+              const rad = (r === rings ? maxR : frac * maxR * 0.62 * (1 + (rand() - 0.5) * state.chaos * 0.42));
+              const ang = angles[i] + (rand() - 0.5) * state.chaos * 0.08 * r;
+              ringPts.push({ x: ix + Math.cos(ang) * rad, y: iy + Math.sin(ang) * rad });
+            }
+          }
+          grid.push(ringPts);
+        }
+        for (let r = 0; r < rings; r++) {
+          for (let i = 0; i < rays; i++) {
+            const ni = (i + 1) % rays;
+            const raw = r === 0 ? [grid[0][i], grid[1][i], grid[1][ni]] : [grid[r][i], grid[r + 1][i], grid[r + 1][ni], grid[r][ni]];
+            const clipped = clipToRect(ensureCCW(raw), hw, hh);
+            if (clipped.length >= 3) polys.push(clipped);
+          }
+        }
+      } else if (state.pattern === 'voronoi') {
+        const count = Math.max(10, Math.round(state.shards * 1.6));
+        const sites = [];
+        for (let i = 0; i < count; i++) {
+          const ang = rand() * Math.PI * 2;
+          const dist = Math.pow(rand(), 1.15 + state.chaos * 0.8) * Math.hypot(hw, hh) * 1.15;
+          sites.push({
+            x: THREE.MathUtils.clamp(ix + Math.cos(ang) * dist, -hw + 0.04, hw - 0.04),
+            y: THREE.MathUtils.clamp(iy + Math.sin(ang) * dist, -hh + 0.04, hh - 0.04)
+          });
+        }
+        for (let i = 0; i < sites.length; i++) {
+          let poly = [{ x: -hw, y: -hh }, { x: hw, y: -hh }, { x: hw, y: hh }, { x: -hw, y: hh }];
+          const p1 = sites[i];
+          for (let j = 0; j < sites.length; j++) {
+            if (i === j) continue;
+            const p2 = sites[j];
+            poly = clipHalfPlane(poly, (p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5, p1.x - p2.x, p1.y - p2.y);
+            if (poly.length < 3) break;
+          }
+          if (poly.length >= 3) polys.push(ensureCCW(poly));
+        }
+      } else {
+        const cols = Math.max(4, Math.round(Math.sqrt(state.shards * 1.5)));
+        const rows = Math.max(3, Math.round(cols * (state.planeH / state.planeW)));
+        const pts = [];
+        for (let r = 0; r <= rows; r++) {
+          const row = [];
+          for (let c = 0; c <= cols; c++) {
+            let x = -hw + (c / cols) * state.planeW;
+            let y = -hh + (r / rows) * state.planeH;
+            if (c > 0 && c < cols) x += (rand() - 0.5) * (state.planeW / cols) * state.chaos * 0.85;
+            if (r > 0 && r < rows) y += (rand() - 0.5) * (state.planeH / rows) * state.chaos * 0.85;
+            row.push({ x, y });
+          }
+          pts.push(row);
+        }
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const p00 = pts[r][c], p10 = pts[r][c + 1], p11 = pts[r + 1][c + 1], p01 = pts[r + 1][c];
+            if (rand() > 0.5) {
+              polys.push(ensureCCW([p00, p10, p11]));
+              polys.push(ensureCCW([p00, p11, p01]));
+            } else {
+              polys.push(ensureCCW([p00, p10, p01]));
+              polys.push(ensureCCW([p10, p11, p01]));
+            }
+          }
+        }
+      }
+      return { polys, ix, iy };
+    }
+
+    let shardItems = [];
+
+    function buildFracture() {
+      while (shardsGroup.children.length > 0) {
+        const obj = shardsGroup.children[0];
+        obj.traverse(child => { if (child.geometry) child.geometry.dispose(); });
+        shardsGroup.remove(obj);
+      }
+      while (shadowGroup.children.length > 0) {
+        const obj = shadowGroup.children[0];
+        if (obj.geometry) obj.geometry.dispose();
+        shadowGroup.remove(obj);
+      }
+      shardItems = [];
+
+      const { polys, ix, iy } = generatePolygons();
+      const rand = mulberry32(state.seed + 77);
+
+      polys.forEach(poly => {
+        let cx = 0, cy = 0;
+        poly.forEach(p => { cx += p.x; cy += p.y; });
+        cx /= poly.length; cy /= poly.length;
+
+        const shape = new THREE.Shape();
+        poly.forEach((p, idx) => {
+          const lx = p.x - cx, ly = p.y - cy;
+          if (idx === 0) shape.moveTo(lx, ly); else shape.lineTo(lx, ly);
+        });
+        shape.closePath();
+
+        const bevel = Math.min(state.bevel, state.thickness * 0.45);
+        const geom = new THREE.ExtrudeGeometry(shape, {
+          depth: state.thickness,
+          bevelEnabled: true,
+          bevelThickness: bevel,
+          bevelSize: bevel * 0.85,
+          bevelSegments: 2
+        });
+
+        const mesh = new THREE.Mesh(geom, glassMat);
+        const edgesGeom = new THREE.EdgesGeometry(geom, 22);
+        mesh.add(new THREE.LineSegments(edgesGeom, glintMat));
+        shardsGroup.add(mesh);
+
+        const shadowGeom = new THREE.ShapeGeometry(shape);
+        const shadowMesh = new THREE.Mesh(shadowGeom, shadowMat);
+        shadowGroup.add(shadowMesh);
+
+        const dx = cx - ix, dy = cy - iy;
+        const dist = Math.hypot(dx, dy) || 0.001;
+
+        shardItems.push({
+          mesh, shadowMesh, cx, cy,
+          dirX: dx / dist, dirY: dy / dist, dist,
+          zRand: rand() - 0.35,
+          rx: (rand() - 0.5) * 1.4,
+          ry: (rand() - 0.5) * 1.4,
+          rz: (rand() - 0.5) * 0.7
+        });
+      });
+
+      updateShardTransforms();
+    }
+
+    function updateShardTransforms() {
+      const spread = state.spread, tilt = state.tilt;
+      const shOffsetX = -lightDirVec.x * (0.04 + spread * 0.14);
+      const shOffsetY = -lightDirVec.y * (0.04 + spread * 0.14);
+
+      shardItems.forEach(s => {
+        const proximity = 1 / (s.dist + 0.55);
+        const push = spread * (0.28 + 0.48 * proximity);
+        const px = s.cx + s.dirX * push;
+        const py = s.cy + s.dirY * push;
+        const pz = -state.thickness * 0.5 + (0.14 + s.zRand * 0.55) * spread + (s.zRand * 0.12 * tilt);
+
+        s.mesh.position.set(px, py, pz);
+        s.mesh.rotation.set(s.rx * tilt, s.ry * tilt, s.rz * tilt);
+
+        s.shadowMesh.position.set(px + shOffsetX, py + shOffsetY, 0);
+        s.shadowMesh.rotation.set(s.rx * tilt * 0.5, s.ry * tilt * 0.5, s.rz * tilt);
+      });
+    }
+
+    function updateOptics() {
+      glassUniforms.uIor.value = state.ior;
+      glassUniforms.uFrost.value = state.frost;
+      glassUniforms.uGloss.value = state.gloss;
+      glassUniforms.uTint.value.set(state.tint);
+      glassUniforms.uEdgeTint.value.set(state.edgeTint);
+      glassUniforms.uGlassOnly.value = state.glassOnly ? 1.0 : 0.0;
+      glintMat.opacity = state.glint;
+      glintMat.visible = state.glint > 0.01;
+      shadowMat.opacity = state.glassOnly ? 0 : state.shadow * 0.55;
+      bgPlane.visible = !state.glassOnly;
+    }
+
+    function updateLighting() {
+      const rad = (state.lightAngle * Math.PI) / 180;
+      lightDirVec.set(Math.cos(rad) * 0.7, Math.sin(rad) * 0.7, 0.75).normalize();
+      glassUniforms.uLightDir.value.copy(lightDirVec);
+      updateShardTransforms();
+    }
+
+    function bindSlider(id, valId, prop, opts = {}) {
+      const el = document.getElementById(id), valEl = document.getElementById(valId);
+      const fmt = opts.fmt || (v => v);
+      const sync = () => {
+        const v = opts.int ? parseInt(el.value, 10) : parseFloat(el.value);
+        state[prop] = v;
+        valEl.textContent = fmt(v);
+        if (opts.onChange) opts.onChange(v);
+      };
+      el.addEventListener('input', sync);
+      valEl.textContent = fmt(state[prop]);
+    }
+
+    bindSlider('rShards', 'vShards', 'shards', { int: true, onChange: buildFracture });
+    bindSlider('rRings', 'vRings', 'rings', { int: true, onChange: buildFracture });
+    bindSlider('rChaos', 'vChaos', 'chaos', { fmt: v => v.toFixed(2), onChange: buildFracture });
+    bindSlider('rSpread', 'vSpread', 'spread', { fmt: v => v.toFixed(2), onChange: updateShardTransforms });
+    bindSlider('rTilt', 'vTilt', 'tilt', { fmt: v => v.toFixed(2), onChange: updateShardTransforms });
+    bindSlider('rIor', 'vIor', 'ior', { fmt: v => v.toFixed(2), onChange: updateOptics });
+    bindSlider('rThick', 'vThick', 'thickness', { fmt: v => v.toFixed(2), onChange: () => { updateOptics(); buildFracture(); } });
+    bindSlider('rBevel', 'vBevel', 'bevel', { fmt: v => v.toFixed(3), onChange: buildFracture });
+    bindSlider('rFrost', 'vFrost', 'frost', { fmt: v => v.toFixed(2), onChange: updateOptics });
+    bindSlider('rGloss', 'vGloss', 'gloss', { fmt: v => v.toFixed(1), onChange: updateOptics });
+    bindSlider('rGlint', 'vGlint', 'glint', { fmt: v => v.toFixed(2), onChange: updateOptics });
+    bindSlider('rLight', 'vLight', 'lightAngle', { int: true, fmt: v => `${v}°`, onChange: updateLighting });
+    bindSlider('rShadow', 'vShadow', 'shadow', { fmt: v => v.toFixed(2), onChange: updateOptics });
+
+    const ringsWrap = document.getElementById('ringsWrap');
+    document.querySelectorAll('#patternTabs .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#patternTabs .seg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.pattern = btn.dataset.pattern;
+        ringsWrap.style.display = state.pattern === 'radial' ? 'flex' : 'none';
+        buildFracture();
+      });
+    });
+
+    document.querySelectorAll('#bgPresets .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#bgPresets .seg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.preset = btn.dataset.preset;
+        setBgTexture(generatePresetTexture(state.preset), 1440 / 1020);
+      });
+    });
+
+    document.querySelectorAll('#tintSwatches .swatch').forEach(sw => {
+      sw.addEventListener('click', () => {
+        document.querySelectorAll('#tintSwatches .swatch').forEach(s => s.classList.remove('active'));
+        sw.classList.add('active');
+        state.tint = sw.dataset.tint;
+        state.edgeTint = sw.dataset.edge;
+        updateOptics();
+      });
+    });
+
+    function handleImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      const url = URL.createObjectURL(file);
+      const loader = new THREE.TextureLoader();
+      loader.load(url, (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        document.querySelectorAll('#bgPresets .seg-btn').forEach(b => b.classList.remove('active'));
+        setBgTexture(tex, tex.image.width / tex.image.height);
+        showToast('Image loaded');
+      });
+    }
+
+    document.getElementById('fileInput').addEventListener('change', (e) => handleImageFile(e.target.files[0]));
+    const dropzone = document.getElementById('dropzone');
+    ['dragenter', 'dragover'].forEach(ev => {
+      dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+      container.addEventListener(ev, e => e.preventDefault());
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+      dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('dragover'); });
+    });
+    dropzone.addEventListener('drop', e => handleImageFile(e.dataTransfer.files[0]));
+    container.addEventListener('drop', e => { e.preventDefault(); handleImageFile(e.dataTransfer.files[0]); });
+
+    const themeToggle = document.getElementById('themeToggle');
+    const iconSun = document.getElementById('iconSun');
+    const iconMoon = document.getElementById('iconMoon');
+    themeToggle.addEventListener('click', () => {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+      iconSun.style.display = isDark ? 'block' : 'none';
+      iconMoon.style.display = isDark ? 'none' : 'block';
+    });
+
+    document.getElementById('btnRandom').addEventListener('click', () => {
+      state.seed = Math.floor(Math.random() * 999999);
+      buildFracture();
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      const defaults = {
+        rShards: 22, rRings: 4, rChaos: 0.45, rSpread: 0.18, rTilt: 0.24,
+        rIor: 1.58, rThick: 0.16, rBevel: 0.032, rFrost: 0.04, rGloss: 2.1,
+        rGlint: 0.55, rLight: 42, rShadow: 0.45
+      };
+      Object.entries(defaults).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        el.value = val; el.dispatchEvent(new Event('input'));
+      });
+      state.impact = { x: 0.05, y: 0.04 };
+      targetRotX = 0.06; targetRotY = -0.1; targetZoom = 6.4;
+      buildFracture();
+    });
+
+    const btnOverlayOnly = document.getElementById('btnOverlayOnly');
+    btnOverlayOnly.addEventListener('click', () => {
+      state.glassOnly = !state.glassOnly;
+      btnOverlayOnly.classList.toggle('active', state.glassOnly);
+      updateOptics();
+    });
+
+    document.getElementById('btnExport').addEventListener('click', () => {
+      renderer.render(scene, camera);
+      const a = document.createElement('a');
+      a.download = `vitreus-glass-${Date.now()}.png`;
+      a.href = renderer.domElement.toDataURL('image/png');
+      a.click();
+      showToast('PNG exported');
+    });
+
+    document.getElementById('btnCopy').addEventListener('click', () => {
+      renderer.render(scene, camera);
+      renderer.domElement.toBlob(async (blob) => {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          showToast('PNG copied to clipboard');
+        } catch {
+          showToast('Clipboard blocked — use Export PNG');
+        }
+      });
+    });
+
+    let isPointerDown = false, moved = false;
+    let startX = 0, startY = 0, lastX = 0, lastY = 0;
+    let targetRotX = 0.06, targetRotY = -0.1, targetZoom = 6.4;
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    container.addEventListener('pointerdown', (e) => {
+      isPointerDown = true; moved = false;
+      startX = lastX = e.clientX; startY = lastY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!isPointerDown) return;
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 5) moved = true;
+      targetRotY += (e.clientX - lastX) * 0.0065;
+      targetRotX += (e.clientY - lastY) * 0.0065;
+      targetRotX = THREE.MathUtils.clamp(targetRotX, -0.85, 0.85);
+      targetRotY = THREE.MathUtils.clamp(targetRotY, -0.95, 0.95);
+      lastX = e.clientX; lastY = e.clientY;
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (isPointerDown && !moved) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObject(bgPlane);
+        if (hits.length > 0) {
+          const localPt = rootGroup.worldToLocal(hits[0].point.clone());
+          state.impact.x = THREE.MathUtils.clamp(localPt.x / (state.planeW / 2), -0.88, 0.88);
+          state.impact.y = THREE.MathUtils.clamp(localPt.y / (state.planeH / 2), -0.88, 0.88);
+          buildFracture();
+        }
+      }
+      isPointerDown = false;
+    });
+
+    container.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      targetZoom = THREE.MathUtils.clamp(targetZoom + e.deltaY * 0.004, 3.6, 11);
+    }, { passive: false });
+
+    document.getElementById('btnResetCam').addEventListener('click', () => {
+      targetRotX = 0; targetRotY = 0; targetZoom = 6.4;
+    });
+
+    function onResize() {
+      const w = container.clientWidth, h = container.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', onResize);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      rootGroup.rotation.x += (targetRotX - rootGroup.rotation.x) * 0.1;
+      rootGroup.rotation.y += (targetRotY - rootGroup.rotation.y) * 0.1;
+      camera.position.z += (targetZoom - camera.position.z) * 0.1;
+      renderer.render(scene, camera);
+    }
+
+    updateLighting();
+    updateOptics();
+    setBgTexture(generatePresetTexture('sunset'), 1440 / 1020);
+    animate();
+  </script>
+</body>
+</html>
